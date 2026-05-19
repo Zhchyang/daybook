@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DayBook — 个人工作台</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #fafaf9;
+    --fg: #1a1a1a;
+    --muted: #888;
+    --line: #e8e8e8;
+    --accent: #2c2c2c;
+    --surface: #fff;
+    --tag-bg: #f3f3f3;
+    --red: #d94a4a;
+    --green: #3b8c5a;
+    --blue: #4a7fd9;
+    --radius: 6px;
+    --transition: 0.15s ease;
+    --sidebar-w: 260px;
+    --right-w: 280px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ── Layout ── */
+  .app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr var(--right-w);
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px;
+    gap: 20px;
+    overflow-y: auto;
+  }
+  .sidebar h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .logo {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Calendar */
+  .cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .cal-header .month-label {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .cal-header button {
+    background: none;
+    border: 1px solid var(--line);
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--muted);
+    transition: var(--transition);
+  }
+  .cal-header button:hover { background: var(--tag-bg); color: var(--fg); }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+    text-align: center;
+  }
+  .cal-grid .dow {
+    font-size: 10px;
+    color: var(--muted);
+    padding: 4px 0;
+    font-weight: 500;
+  }
+  .cal-grid .day {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    border-radius: 50%;
+    cursor: pointer;
+    position: relative;
+    transition: var(--transition);
+    border: 1px solid transparent;
+  }
+  .cal-grid .day:hover { background: var(--tag-bg); }
+  .cal-grid .day.today { border-color: var(--accent); font-weight: 600; }
+  .cal-grid .day.active { background: var(--accent); color: #fff; font-weight: 600; }
+  .cal-grid .day.active.today { border-color: var(--accent); }
+  .cal-grid .day.other-month { color: #ccc; pointer-events: none; }
+  .cal-grid .day .dot {
+    width: 4px; height: 4px;
+    background: var(--muted);
+    border-radius: 50%;
+    position: absolute;
+    bottom: 3px;
+  }
+  .cal-grid .day.active .dot { background: #fff; }
+
+  /* Search */
+  .search-box {
+    position: relative;
+  }
+  .search-box input {
+    width: 100%;
+    padding: 8px 12px 8px 30px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: inherit;
+    background: var(--bg);
+    outline: none;
+    transition: var(--transition);
+  }
+  .search-box input:focus { border-color: var(--accent); }
+  .search-box .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* Data btns */
+  .data-btns {
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+  }
+  .data-btns button {
+    flex: 1;
+    padding: 6px 0;
+    font-size: 11px;
+    background: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    cursor: pointer;
+    color: var(--muted);
+    transition: var(--transition);
+  }
+  .data-btns button:hover { background: var(--tag-bg); color: var(--fg); }
+
+  /* ── Main ── */
+  .main {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 24px 32px;
+    gap: 24px;
+  }
+  .date-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .date-head .date-str {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .date-head .weekday {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .section-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-label .count {
+    font-weight: 400;
+    color: #bbb;
+  }
+
+  /* Journal */
+  .journal-editor {
+    min-height: 140px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    font-size: 14px;
+    line-height: 1.8;
+    outline: none;
+    transition: border-color var(--transition);
+    word-break: break-word;
+  }
+  .journal-editor:focus { border-color: var(--accent); }
+  .journal-editor:empty::before {
+    content: '写下今天的心情…';
+    color: #ccc;
+  }
+  .journal-editor p { margin-bottom: 8px; }
+  .journal-editor p:last-child { margin-bottom: 0; }
+
+  /* Todos */
+  .todo-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .todo-input-row input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    background: var(--surface);
+    transition: var(--transition);
+  }
+  .todo-input-row input:focus { border-color: var(--accent); }
+  .todo-input-row button {
+    padding: 8px 16px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: var(--transition);
+  }
+  .todo-input-row button:hover { opacity: 0.85; }
+
+  .todo-list { list-style: none; }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f5f5f5;
+  }
+  .todo-item:last-child { border-bottom: none; }
+  .todo-item input[type="checkbox"] {
+    appearance: none;
+    width: 18px; height: 18px;
+    border: 1.5px solid #ccc;
+    border-radius: 3px;
+    cursor: pointer;
+    flex-shrink: 0;
+    position: relative;
+    transition: var(--transition);
+  }
+  .todo-item input[type="checkbox"]:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .todo-item input[type="checkbox"]:checked::after {
+    content: '✓';
+    position: absolute;
+    top: -2px; left: 3px;
+    font-size: 12px;
+    color: #fff;
+  }
+  .todo-item .todo-text {
+    flex: 1;
+    font-size: 14px;
+  }
+  .todo-item .todo-text.done {
+    text-decoration: line-through;
+    color: #bbb;
+  }
+  .todo-item .del-btn {
+    background: none;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    font-size: 14px;
+    padding: 2px 6px;
+    transition: var(--transition);
+    opacity: 0;
+  }
+  .todo-item:hover .del-btn { opacity: 1; }
+  .todo-item .del-btn:hover { color: var(--red); }
+
+  .todo-progress {
+    height: 3px;
+    background: #eee;
+    border-radius: 2px;
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .todo-progress .bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  /* ── Right Panel ── */
+  .right-panel {
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    padding: 24px 16px;
+    gap: 20px;
+    overflow-y: auto;
+  }
+
+  /* Schedule */
+  .schedule-list { list-style: none; }
+  .schedule-item {
+    display: flex;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f5f5f5;
+    align-items: flex-start;
+  }
+  .schedule-item:last-child { border-bottom: none; }
+  .schedule-time {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    min-width: 48px;
+    padding-top: 1px;
+  }
+  .schedule-text { font-size: 13px; flex: 1; }
+  .schedule-item .del-btn {
+    background: none;
+    border: none;
+    color: #ccc;
+    cursor: pointer;
+    font-size: 14px;
+    opacity: 0;
+    transition: var(--transition);
+  }
+  .schedule-item:hover .del-btn { opacity: 1; }
+  .schedule-item:hover .del-btn:hover { color: var(--red); }
+
+  .sched-input-row {
+    display: flex;
+    gap: 6px;
+  }
+  .sched-input-row input {
+    padding: 6px 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    font-size: 12px;
+    font-family: inherit;
+    outline: none;
+    background: var(--bg);
+  }
+  .sched-input-row input.time-input { width: 58px; }
+  .sched-input-row input.text-input { flex: 1; }
+  .sched-input-row button {
+    padding: 6px 12px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Notes */
+  .notes-area {
+    flex: 1;
+    min-height: 90px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--bg);
+    font-size: 13px;
+    line-height: 1.7;
+    outline: none;
+    resize: none;
+    font-family: inherit;
+    transition: border-color var(--transition);
+  }
+  .notes-area:focus { border-color: var(--accent); }
+  .notes-area:empty::before {
+    content: '心得体会、反思总结…';
+    color: #ccc;
+  }
+
+  /* ── Daily Review ── */
+  .review-block {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .review-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 10px;
+  }
+  .review-col h4 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .review-col h4 .badge {
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-weight: 500;
+  }
+  .badge-todo { background: #fef2f2; color: var(--red); }
+  .badge-done { background: #ecfdf5; color: var(--green); }
+  .review-item {
+    font-size: 13px;
+    padding: 4px 0;
+    color: var(--muted);
+  }
+  .review-item.done-item { text-decoration: line-through; color: #bbb; }
+  .review-empty { font-size: 12px; color: #ddd; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: #fff;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Search overlay */
+  .search-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.3);
+    z-index: 99;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 15vh;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+  .search-overlay.open { opacity: 1; pointer-events: all; }
+  .search-results {
+    background: var(--surface);
+    border-radius: 12px;
+    width: 500px;
+    max-width: 90vw;
+    max-height: 60vh;
+    overflow-y: auto;
+    box-shadow: 0 16px 48px rgba(0,0,0,0.15);
+    padding: 16px;
+  }
+  .search-results .result-item {
+    padding: 12px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .search-results .result-item:hover { background: var(--tag-bg); }
+  .search-results .result-date { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .search-results .result-text { font-size: 13px; line-height: 1.6; }
+  .search-results .result-text em { background: #fff3cd; font-style: normal; }
+  .search-results .no-result { text-align: center; color: var(--muted); padding: 24px; font-size: 14px; }
+
+  /* ── Mobile ── */
+  .mobile-tabs { display: none; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; border-right: none; }
+    .right-panel { display: none; border-left: none; }
+    .main { padding: 16px; padding-bottom: 80px; }
+    .sidebar.open {
+      display: flex;
+      position: fixed;
+      top: 0; left: 0; bottom: 60px; width: 260px;
+      z-index: 50;
+      box-shadow: 4px 0 20px rgba(0,0,0,0.1);
+    }
+    .right-panel.open {
+      display: flex;
+      position: fixed;
+      top: 0; right: 0; bottom: 60px; width: 280px;
+      z-index: 50;
+      box-shadow: -4px 0 20px rgba(0,0,0,0.1);
+    }
+    .mobile-tabs {
+      display: flex;
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+      z-index: 60;
+    }
+    .mobile-tabs button {
+      flex: 1;
+      padding: 12px 0;
+      background: none;
+      border: none;
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+      transition: var(--transition);
+    }
+    .mobile-tabs button.active { color: var(--fg); font-weight: 600; }
+    .review-cols { grid-template-columns: 1fr; }
+    .overlay-bg {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 60px;
+      background: rgba(0,0,0,0.2);
+      z-index: 40;
+    }
+    .overlay-bg.show { display: block; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="logo">DayBook</div>
+
+    <div>
+      <h2>日历</h2>
+      <div class="cal-header">
+        <button onclick="prevMonth()">‹</button>
+        <span class="month-label" id="month-label"></span>
+        <button onclick="nextMonth()">›</button>
+        <button style="border:none;font-size:10px;width:auto;padding:0 6px;" onclick="goToday()">今天</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+
+    <div class="search-box">
+      <span class="search-icon">⌕</span>
+      <input type="text" placeholder="搜索所有记录…" id="search-input" onfocus="openSearch()" oninput="doSearch()">
+    </div>
+
+    <div class="search-overlay" id="search-overlay" onclick="if(event.target===this)closeSearch()">
+      <div class="search-results" id="search-results"></div>
+    </div>
+
+    <div class="data-btns">
+      <button onclick="exportData()">导出备份</button>
+      <button onclick="document.getElementById('import-file').click()">导入备份</button>
+      <input type="file" id="import-file" style="display:none" accept=".json" onchange="importData(event)">
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <main class="main" id="main">
+    <div class="date-head">
+      <span class="date-str" id="date-str"></span>
+      <span class="weekday" id="weekday-str"></span>
+    </div>
+
+    <!-- Journal -->
+    <div>
+      <div class="section-label">日记 <span class="count" id="journal-count">0 字</span></div>
+      <div class="journal-editor" contenteditable="true" id="journal-editor"
+          oninput="onJournalInput()" onblur="saveAll()"></div>
+    </div>
+
+    <!-- Todo -->
+    <div>
+      <div class="section-label">待办清单 <span class="count" id="todo-count">0/0</span></div>
+      <div class="todo-progress"><div class="bar" id="todo-bar" style="width:0%"></div></div>
+      <div class="todo-input-row">
+        <input type="text" placeholder="添加待办事项…" id="todo-input" onkeydown="if(event.key==='Enter')addTodo()">
+        <button onclick="addTodo()">添加</button>
+      </div>
+      <ul class="todo-list" id="todo-list"></ul>
+    </div>
+
+    <!-- Daily Review -->
+    <div class="review-block">
+      <div class="section-label" style="margin-bottom:0">今日反思 · Todo vs Done</div>
+      <div class="review-cols" id="review-cols">
+        <div class="review-col">
+          <h4><span class="badge badge-todo">TODO</span> 计划</h4>
+          <div id="review-todo"></div>
+        </div>
+        <div class="review-col">
+          <h4><span class="badge badge-done">DONE</span> 完成</h4>
+          <div id="review-done"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ── Right Panel ── -->
+  <aside class="right-panel" id="right-panel">
+    <div>
+      <div class="section-label">日程</div>
+      <div class="sched-input-row">
+        <input type="time" class="time-input" id="sched-time" value="09:00">
+        <input type="text" class="text-input" placeholder="添加日程…" id="sched-text" onkeydown="if(event.key==='Enter')addSchedule()">
+        <button onclick="addSchedule()">+</button>
+      </div>
+      <ul class="schedule-list" id="schedule-list"></ul>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;">
+      <div class="section-label">心得体会</div>
+      <div class="notes-area" contenteditable="true" id="notes-area"
+          onblur="saveAll()" placeholder="心得体会、反思总结…"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- Mobile tabs -->
+<nav class="mobile-tabs" id="mobile-tabs">
+  <button class="active" onclick="switchMobileTab('main')">日记</button>
+  <button onclick="switchMobileTab('calendar')">日历</button>
+  <button onclick="switchMobileTab('schedule')">日程&amp;笔记</button>
+</nav>
+<div class="overlay-bg" id="overlay-bg" onclick="closeAllPanels()"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Data Layer ──
+const STORAGE_KEY = 'daybook_data';
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+
+function saveData(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function getDayData(dateStr) {
+  const data = loadData();
+  return data[dateStr] || { journal: '', todos: [], schedule: [], notes: '' };
+}
+
+function setDayData(dateStr, dayData) {
+  const data = loadData();
+  data[dateStr] = dayData;
+  // Remove empty entries to save space
+  const d = data[dateStr];
+  if (!d.journal && !d.notes && (!d.todos || d.todos.length === 0) && (!d.schedule || d.schedule.length === 0)) {
+    delete data[dateStr];
+  }
+  saveData(data);
+}
+
+// ── State ──
+let currentDate = todayStr();
+let calYear, calMonth;
+let searchTimer = null;
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function formatDate(ymd) {
+  const [y, m, d] = ymd.split('-');
+  return `${y}年${parseInt(m)}月${parseInt(d)}日`;
+}
+
+function getWeekday(ymd) {
+  const d = new Date(ymd);
+  return ['日','一','二','三','四','五','六'][d.getDay()];
+}
+
+// ── Toast ──
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+}
+
+// ── Calendar ──
+function renderCalendar() {
+  if (!calYear) { calYear = new Date().getFullYear(); calMonth = new Date().getMonth(); }
+  const data = loadData();
+  document.getElementById('month-label').textContent = `${calYear}年${calMonth+1}月`;
+
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const daysInPrevMonth = new Date(calYear, calMonth, 0).getDate();
+  const today = todayStr();
+
+  let html = '';
+  ['日','一','二','三','四','五','六'].forEach(d => html += `<div class="dow">${d}</div>`);
+
+  // prev month
+  for (let i = firstDay - 1; i >= 0; i--) {
+    const d = daysInPrevMonth - i;
+    const m = calMonth === 0 ? 12 : calMonth;
+    const y = calMonth === 0 ? calYear - 1 : calYear;
+    html += `<div class="day other-month">${d}</div>`;
+  }
+
+  // current month
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const hasContent = !!data[dateStr];
+    let cls = 'day';
+    if (dateStr === today) cls += ' today';
+    if (dateStr === currentDate) cls += ' active';
+    html += `<div class="${cls}" data-date="${dateStr}" onclick="selectDate('${dateStr}')">${d}${hasContent ? '<span class="dot"></span>' : ''}</div>`;
+  }
+
+  // next month (fill remaining cells)
+  const totalCells = firstDay + daysInMonth;
+  const remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+  for (let d = 1; d <= remaining; d++) {
+    html += `<div class="day other-month">${d}</div>`;
+  }
+
+  document.getElementById('cal-grid').innerHTML = html;
+}
+
+function prevMonth() {
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+}
+
+function nextMonth() {
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+function goToday() {
+  selectDate(todayStr());
+  calYear = new Date().getFullYear();
+  calMonth = new Date().getMonth();
+  renderCalendar();
+}
+
+function selectDate(dateStr) {
+  saveAll(); // Save current before switching
+  currentDate = dateStr;
+  loadDay();
+  renderCalendar();
+  closeAllPanels();
+}
+
+// ── Load Day ──
+function loadDay() {
+  const d = getDayData(currentDate);
+  document.getElementById('date-str').textContent = formatDate(currentDate);
+  document.getElementById('weekday-str').textContent = `星期${getWeekday(currentDate)}`;
+  document.getElementById('journal-editor').innerHTML = d.journal || '';
+  document.getElementById('notes-area').innerHTML = d.notes || '';
+  updateJournalCount();
+  renderTodos();
+  renderSchedule();
+  renderReview();
+}
+
+// ── Journal ──
+function onJournalInput() {
+  updateJournalCount();
+  debounceSave();
+}
+
+function updateJournalCount() {
+  const text = document.getElementById('journal-editor').innerText || '';
+  document.getElementById('journal-count').textContent = `${text.length} 字`;
+}
+
+// ── Todos ──
+function renderTodos() {
+  const d = getDayData(currentDate);
+  const todos = d.todos || [];
+  const done = todos.filter(t => t.done).length;
+  const total = todos.length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById('todo-count').textContent = `${done}/${total}`;
+  document.getElementById('todo-bar').style.width = pct + '%';
+
+  const list = document.getElementById('todo-list');
+  list.innerHTML = todos.map((t, i) => `
+    <li class="todo-item">
+      <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${i})">
+      <span class="todo-text ${t.done ? 'done' : ''}">${escHtml(t.text)}</span>
+      <button class="del-btn" onclick="deleteTodo(${i})">×</button>
+    </li>
+  `).join('');
+  renderReview();
+}
+
+function addTodo() {
+  const input = document.getElementById('todo-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const d = getDayData(currentDate);
+  if (!d.todos) d.todos = [];
+  d.todos.push({ text, done: false });
+  setDayData(currentDate, d);
+  input.value = '';
+  renderTodos();
+  renderCalendar();
+  toast('已添加待办');
+}
+
+function toggleTodo(idx) {
+  const d = getDayData(currentDate);
+  d.todos[idx].done = !d.todos[idx].done;
+  setDayData(currentDate, d);
+  renderTodos();
+}
+
+function deleteTodo(idx) {
+  const d = getDayData(currentDate);
+  d.todos.splice(idx, 1);
+  setDayData(currentDate, d);
+  renderTodos();
+  renderCalendar();
+}
+
+// ── Schedule ──
+function renderSchedule() {
+  const d = getDayData(currentDate);
+  const sched = (d.schedule || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+  document.getElementById('schedule-list').innerHTML = sched.map((s, i) => `
+    <li class="schedule-item">
+      <span class="schedule-time">${s.time}</span>
+      <span class="schedule-text">${escHtml(s.text)}</span>
+      <button class="del-btn" onclick="deleteSchedule(${i})">×</button>
+    </li>
+  `).join('');
+}
+
+function addSchedule() {
+  const time = document.getElementById('sched-time').value;
+  const text = document.getElementById('sched-text').value.trim();
+  if (!time || !text) return;
+  const d = getDayData(currentDate);
+  if (!d.schedule) d.schedule = [];
+  d.schedule.push({ time, text });
+  setDayData(currentDate, d);
+  document.getElementById('sched-text').value = '';
+  renderSchedule();
+  renderCalendar();
+  toast('已添加日程');
+}
+
+function deleteSchedule(idx) {
+  const d = getDayData(currentDate);
+  const sorted = (d.schedule || []).slice().sort((a, b) => a.time.localeCompare(b.time));
+  const originalIdx = d.schedule.indexOf(sorted[idx]);
+  if (originalIdx > -1) d.schedule.splice(originalIdx, 1);
+  setDayData(currentDate, d);
+  renderSchedule();
+  renderCalendar();
+}
+
+// ── Review (Todo vs Done) ──
+function renderReview() {
+  const d = getDayData(currentDate);
+  const todos = d.todos || [];
+  const todoItems = todos.filter(t => !t.done);
+  const doneItems = todos.filter(t => t.done);
+
+  const todoDiv = document.getElementById('review-todo');
+  const doneDiv = document.getElementById('review-done');
+
+  if (todoItems.length === 0) {
+    todoDiv.innerHTML = '<div class="review-empty">暂无待办</div>';
+  } else {
+    todoDiv.innerHTML = todoItems.map(t => `<div class="review-item">${escHtml(t.text)}</div>`).join('');
+  }
+
+  if (doneItems.length === 0) {
+    doneDiv.innerHTML = '<div class="review-empty">还没有完成的</div>';
+  } else {
+    doneDiv.innerHTML = doneItems.map(t => `<div class="review-item done-item">✓ ${escHtml(t.text)}</div>`).join('');
+  }
+}
+
+// ── Notes ──
+// Notes saved via saveAll() on blur
+
+// ── Save ──
+let saveDebounce;
+function debounceSave() {
+  clearTimeout(saveDebounce);
+  saveDebounce = setTimeout(saveAll, 800);
+}
+
+function saveAll() {
+  const d = getDayData(currentDate);
+  const journalEl = document.getElementById('journal-editor');
+  const notesEl = document.getElementById('notes-area');
+  d.journal = journalEl.innerHTML.trim() || '';
+  d.notes = notesEl.innerHTML.trim() || '';
+  setDayData(currentDate, d);
+  renderCalendar();
+  updateJournalCount();
+}
+
+// ── Search ──
+function openSearch() {
+  document.getElementById('search-overlay').classList.add('open');
+  doSearch();
+}
+
+function closeSearch() {
+  document.getElementById('search-overlay').classList.remove('open');
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-results').innerHTML = '';
+}
+
+function doSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    const q = document.getElementById('search-input').value.trim().toLowerCase();
+    const resultsDiv = document.getElementById('search-results');
+    if (!q) { resultsDiv.innerHTML = ''; return; }
+    const data = loadData();
+    const results = [];
+    Object.keys(data).forEach(dateStr => {
+      const d = data[dateStr];
+      const haystack = [
+        d.journal || '',
+        d.notes || '',
+        (d.todos || []).map(t => t.text).join(' '),
+        (d.schedule || []).map(s => `${s.time} ${s.text}`).join(' ')
+      ].join(' ').toLowerCase();
+
+      if (haystack.includes(q)) {
+        let snippet = '';
+        if ((d.journal || '').toLowerCase().includes(q)) snippet = d.journal;
+        else if ((d.notes || '').toLowerCase().includes(q)) snippet = d.notes;
+        else snippet = (d.todos || []).map(t => t.text).concat((d.schedule || []).map(s => `${s.time} ${s.text}`)).join(' · ');
+        // Highlight
+        const idx = snippet.toLowerCase().indexOf(q);
+        const start = Math.max(0, idx - 30);
+        const end = Math.min(snippet.length, idx + q.length + 50);
+        let excerpt = snippet.substring(start, end);
+        if (start > 0) excerpt = '…' + excerpt;
+        if (end < snippet.length) excerpt += '…';
+        excerpt = excerpt.replace(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi'), '<em>$1</em>');
+        results.push({ date: dateStr, snippet: excerpt });
+      }
+    });
+    results.sort((a, b) => b.date.localeCompare(a.date));
+    if (results.length === 0) {
+      resultsDiv.innerHTML = '<div class="no-result">未找到匹配记录</div>';
+    } else {
+      resultsDiv.innerHTML = results.map(r => `
+        <div class="result-item" onclick="selectDate('${r.date}');closeSearch();">
+          <div class="result-date">${formatDate(r.date)} 星期${getWeekday(r.date)}</div>
+          <div class="result-text">${r.snippet}</div>
+        </div>
+      `).join('');
+    }
+  }, 200);
+}
+
+// ── Export / Import ──
+function exportData() {
+  const data = loadData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `daybook-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('备份已下载');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    try {
+      const data = JSON.parse(ev.target.result);
+      saveData(data);
+      renderCalendar();
+      loadDay();
+      toast('数据已恢复');
+    } catch {
+      toast('文件格式错误');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ── Mobile ──
+function switchMobileTab(tab) {
+  document.querySelectorAll('#mobile-tabs button').forEach(b => b.classList.remove('active'));
+  const sidebar = document.getElementById('sidebar');
+  const rightPanel = document.getElementById('right-panel');
+  const overlay = document.getElementById('overlay-bg');
+  sidebar.classList.remove('open');
+  rightPanel.classList.remove('open');
+  overlay.classList.remove('show');
+
+  if (tab === 'calendar') {
+    sidebar.classList.add('open');
+    overlay.classList.add('show');
+    document.querySelector('#mobile-tabs button:nth-child(2)').classList.add('active');
+  } else if (tab === 'schedule') {
+    rightPanel.classList.add('open');
+    overlay.classList.add('show');
+    document.querySelector('#mobile-tabs button:nth-child(3)').classList.add('active');
+  } else {
+    document.querySelector('#mobile-tabs button:nth-child(1)').classList.add('active');
+  }
+}
+
+function closeAllPanels() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('right-panel').classList.remove('open');
+  document.getElementById('overlay-bg').classList.remove('show');
+  document.querySelectorAll('#mobile-tabs button').forEach(b => b.classList.remove('active'));
+  document.querySelector('#mobile-tabs button:nth-child(1)').classList.add('active');
+}
+
+// ── Util ──
+function escHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ── Keyboard shortcut ──
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault();
+    document.getElementById('search-input').focus();
+    openSearch();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') {
+    e.preventDefault();
+    saveAll();
+    toast('已保存');
+  }
+});
+
+// ── Init ──
+function init() {
+  calYear = new Date().getFullYear();
+  calMonth = new Date().getMonth();
+  renderCalendar();
+  loadDay();
+}
+
+init();
+</script>
+
+</body>
+</html>
